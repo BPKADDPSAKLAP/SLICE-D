@@ -32,6 +32,8 @@ type SavedVersion = {
   jumlahSesuai: number;
   jumlahSelisih: number;
   catatan: string | null;
+  lraManualFileId: string | null;
+  lraProgramFileId: string | null;
 };
 
 const MONTHS = [
@@ -67,6 +69,8 @@ function mapVersions(items: any[]): SavedVersion[] {
     version: item.version,
     status: item.status as "ACTIVE" | "SUPERSEDED",
     createdAt: item.createdAt,
+    lraManualFileId: item.lraManualFileId ?? null,
+    lraProgramFileId: item.lraProgramFileId ?? null,
     totalManual: Number(item.totalSp2d ?? 0),
     totalProgram: Number(item.totalLraProgram ?? 0),
     totalSelisih: Number(item.totalSelisih ?? 0),
@@ -77,6 +81,49 @@ function mapVersions(items: any[]): SavedVersion[] {
     catatan: item.catatan ?? null,
   }));
 }
+
+
+async function uploadFileToDrive(
+  file: File,
+  label: string,
+  year: number,
+  month: number
+): Promise<{ fileId: string; fileName: string }> {
+  const formData = new FormData();
+
+  const period = `${year}_${String(month).padStart(2, "0")}`;
+  const extension = file.name.match(/\.[^.]+$/)?.[0] ?? "";
+  const baseName = file.name.slice(0, file.name.length - extension.length);
+
+  const uploadName = `${period}_${label}_${baseName}${extension}`;
+
+  formData.append("file", file, uploadName);
+
+  const response = await fetch("/api/cek-selisih/upload", {
+    method: "POST",
+    body: formData,
+  });
+
+  const result = await response.json();
+
+  if (
+    !response.ok ||
+    !result.ok ||
+    typeof result.fileId !== "string"
+  ) {
+    throw new Error(
+      typeof result.error === "string"
+        ? result.error
+        : "Gagal mengunggah file ke Google Drive."
+    );
+  }
+
+  return {
+    fileId: result.fileId,
+    fileName: result.fileName ?? uploadName,
+  };
+}
+
 
 export default function CekSelisihPage() {
   const [year, setYear] = useState(new Date().getFullYear());
@@ -229,6 +276,7 @@ export default function CekSelisihPage() {
   }
 
   // Menyimpan ringkasan hasil sebagai versi baru.
+
   async function saveVersion() {
     setError("");
     setNotice("");
@@ -238,9 +286,21 @@ export default function CekSelisihPage() {
       return;
     }
 
+    if (!manualFile || !programFile) {
+      setError("File LRA Manual dan LRA Program harus tersedia.");
+      return;
+    }
+
     setBusy(true);
 
     try {
+      // 1. Unggah kedua file ke Google Drive.
+      const [manualUpload, programUpload] = await Promise.all([
+        uploadFileToDrive(manualFile, "LRA_MANUAL", year, month),
+        uploadFileToDrive(programFile, "LRA_PROGRAM", year, month),
+      ]);
+
+      // 2. Simpan ringkasan beserta ID file ke Supabase.
       const result = await saveRunSummary({
         fiscalYear: year,
         reportingMonth: month,
@@ -251,6 +311,8 @@ export default function CekSelisihPage() {
         jumlahRekening: summary.jumlahRekening,
         jumlahSesuai: summary.jumlahSesuai,
         jumlahSelisih: summary.jumlahSelisih,
+        lraManualFileId: manualUpload.fileId,
+        lraProgramFileId: programUpload.fileId,
         catatan: "",
       });
 
@@ -259,23 +321,27 @@ export default function CekSelisihPage() {
         return;
       }
 
+      // 3. Perbarui riwayat versi.
       const history = await loadRunHistory(year, month);
 
       if (history.ok) {
         setVersions(mapVersions(history.data.versions));
       }
 
-      setNotice("Versi hasil rekonsiliasi berhasil disimpan.");
+      setNotice(
+        "Versi berhasil disimpan. Kedua file sumber telah diunggah ke Google Drive."
+      );
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : "Terjadi kesalahan saat menyimpan versi."
+          : "Terjadi kesalahan saat mengunggah atau menyimpan versi."
       );
     } finally {
       setBusy(false);
     }
   }
+
 
   // Mengaktifkan versi yang dipilih.
   async function activateVersion(id: string) {
@@ -554,6 +620,8 @@ export default function CekSelisihPage() {
                     "Total Manual",
                     "Total Program",
                     "Selisih",
+                    "LRA Manual",
+                    "LRA Program",
                     "Status",
                     "Aksi",
                   ].map((h) => (
@@ -589,6 +657,35 @@ export default function CekSelisihPage() {
                     <td className="border-b border-slate-100 px-4 py-3 whitespace-nowrap">
                       {signedMoney(v.totalSelisih)}
                     </td>
+                    <td className="border-b border-slate-100 px-4 py-3">
+  {v.lraManualFileId ? (
+    <a
+      href={`https://drive.google.com/file/d/${encodeURIComponent(v.lraManualFileId)}/view`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-semibold text-blue-700 underline hover:text-blue-900"
+    >
+      Buka file
+    </a>
+  ) : (
+    <span className="text-slate-400">Tidak tersedia</span>
+  )}
+</td>
+
+<td className="border-b border-slate-100 px-4 py-3">
+  {v.lraProgramFileId ? (
+    <a
+      href={`https://drive.google.com/file/d/${encodeURIComponent(v.lraProgramFileId)}/view`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-semibold text-blue-700 underline hover:text-blue-900"
+    >
+      Buka file
+    </a>
+  ) : (
+    <span className="text-slate-400">Tidak tersedia</span>
+  )}
+</td>
 
                     <td className="border-b border-slate-100 px-4 py-3">
                       <span
