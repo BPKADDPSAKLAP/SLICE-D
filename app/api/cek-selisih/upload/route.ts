@@ -9,6 +9,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MIME_TYPES: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   xls: "application/vnd.ms-excel",
+  json: "application/json",
 };
 
 export async function POST(request: Request) {
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
 
     if (!mimeType) {
       return NextResponse.json(
-        { ok: false, error: "Format file harus XLS atau XLSX." },
+        { ok: false, error: "Format file harus XLS, XLSX, atau JSON." },
         { status: 400 }
       );
     }

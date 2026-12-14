@@ -294,13 +294,33 @@ export default function CekSelisihPage() {
     setBusy(true);
 
     try {
-      // 1. Unggah kedua file ke Google Drive.
-      const [manualUpload, programUpload] = await Promise.all([
-        uploadFileToDrive(manualFile, "LRA_MANUAL", year, month),
-        uploadFileToDrive(programFile, "LRA_PROGRAM", year, month),
-      ]);
+      // 1. Siapkan file JSON hasil rekonsiliasi.
+      const resultData = {
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        fiscalYear: year,
+        reportingMonth: month,
+        summary,
+        rows,
+      };
 
-      // 2. Simpan ringkasan beserta ID file ke Supabase.
+      const resultJson = JSON.stringify(resultData, null, 2);
+
+      const resultFile = new File(
+        [resultJson],
+        "result.json",
+        { type: "application/json" }
+      );
+
+      // 2. Unggah ketiga file ke Google Drive.
+      const [manualUpload, programUpload, resultUpload] =
+        await Promise.all([
+          uploadFileToDrive(manualFile, "LRA_MANUAL", year, month),
+          uploadFileToDrive(programFile, "LRA_PROGRAM", year, month),
+          uploadFileToDrive(resultFile, "RESULT", year, month),
+        ]);
+
+      // 3. Simpan ringkasan beserta ID file ke Supabase.
       const result = await saveRunSummary({
         fiscalYear: year,
         reportingMonth: month,
@@ -313,6 +333,7 @@ export default function CekSelisihPage() {
         jumlahSelisih: summary.jumlahSelisih,
         lraManualFileId: manualUpload.fileId,
         lraProgramFileId: programUpload.fileId,
+        resultFileId: resultUpload.fileId,
         catatan: "",
       });
 
