@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
+import { gzipSync } from "fflate";
 
 import {
   loadRunHistory,
@@ -306,10 +307,14 @@ export default function CekSelisihPage() {
 
       const resultJson = JSON.stringify(resultData, null, 2);
 
+      const compressedResult = gzipSync(
+        new TextEncoder().encode(resultJson)
+      );
+
       const resultFile = new File(
-        [resultJson],
-        "result.json",
-        { type: "application/json" }
+        [compressedResult],
+        "result.json.gz",
+        { type: "application/gzip" }
       );
 
       // 2. Unggah ketiga file ke Google Drive.
