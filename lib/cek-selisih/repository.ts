@@ -37,6 +37,7 @@ export interface CekSelisihRun {
   reportingMonth: number;
   version: number;
   status: CekSelisihRunStatus;
+  deletionPending: boolean;
   lraManualFileId: string | null;
   lraProgramFileId: string | null;
   resultFileId: string | null;
@@ -93,6 +94,7 @@ function mapRun(row: RunRow): CekSelisihRun {
     reportingMonth: row.reporting_month,
     version: row.version,
     status: row.status === "ACTIVE" ? "ACTIVE" : "SUPERSEDED",
+    deletionPending: row.deletion_pending,
     lraManualFileId: row.lra_manual_file_id,
     lraProgramFileId: row.lra_program_file_id,
     resultFileId: row.result_file_id,

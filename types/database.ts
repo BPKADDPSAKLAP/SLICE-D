@@ -108,6 +108,7 @@ export type Database = {
         Row: {
           catatan: string | null
           created_at: string
+          deletion_pending: boolean
           fiscal_year: number
           id: string
           jumlah_rekening: number
@@ -128,6 +129,7 @@ export type Database = {
         Insert: {
           catatan?: string | null
           created_at?: string
+          deletion_pending?: boolean
           fiscal_year: number
           id?: string
           jumlah_rekening?: number
@@ -148,6 +150,7 @@ export type Database = {
         Update: {
           catatan?: string | null
           created_at?: string
+          deletion_pending?: boolean
           fiscal_year?: number
           id?: string
           jumlah_rekening?: number
@@ -566,7 +569,19 @@ export type Database = {
       }
     }
     Functions: {
-      activate_cek_selisih_run: { Args: { p_id: string }; Returns: undefined }
+  activate_cek_selisih_run: { Args: { p_id: string }; Returns: undefined }
+  claim_cek_selisih_run_deletion: {
+    Args: { p_id: string }
+    Returns: undefined
+  }
+  release_cek_selisih_run_deletion: {
+    Args: { p_id: string }
+    Returns: undefined
+  }
+  delete_cek_selisih_run: {
+    Args: { p_id: string }
+    Returns: undefined
+  }
       create_cek_selisih_run: {
         Args: {
           p_catatan?: string
