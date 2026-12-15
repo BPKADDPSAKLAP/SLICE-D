@@ -355,7 +355,7 @@ export default function CekSelisihPage() {
       }
 
       setNotice(
-        "Versi berhasil disimpan. Kedua file sumber telah diunggah ke Google Drive."
+        "Versi berhasil disimpan. Kedua file sumber dan arsip hasil telah diunggah ke Google Drive."
       );
     } catch (e) {
       setError(
@@ -395,6 +395,71 @@ export default function CekSelisihPage() {
         e instanceof Error
           ? e.message
           : "Terjadi kesalahan saat mengaktifkan versi."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Menghapus versi rekonsiliasi beserta arsip Google Drive.
+  async function deleteVersion(id: string, version: number) {
+    const confirmed = window.confirm(
+      `Apakah Anda yakin ingin menghapus Versi ${version}?\n\n` +
+      "Arsip LRA Manual, LRA Program, dan hasil rekonsiliasi " +
+      "akan dipindahkan ke Trash Google Drive.\n\n" +
+      "Tindakan ini tidak dapat dibatalkan melalui aplikasi."
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+    setBusy(true);
+
+    try {
+      const response = await fetch("/api/cek-selisih/delete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          runId: id,
+        }),
+      });
+
+      const result: {
+        ok?: boolean;
+        error?: string;
+        deletedFileCount?: number;
+      } = await response.json();
+
+      if (!response.ok || result.ok !== true) {
+        throw new Error(
+          result.error || "Penghapusan versi gagal."
+        );
+      }
+
+      // Perbarui tampilan agar versi yang dihapus langsung hilang.
+      setVersions((current) =>
+        current.filter((item) => item.id !== id)
+      );
+
+      // Sinkronkan kembali riwayat dari database.
+      const history = await loadRunHistory(year, month);
+
+      if (history.ok) {
+        setVersions(mapVersions(history.data.versions));
+      }
+
+      setNotice(
+        `Versi ${version} berhasil dihapus. ` +
+        `${result.deletedFileCount ?? 0} arsip diproses.`
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Terjadi kesalahan saat menghapus versi."
       );
     } finally {
       setBusy(false);
@@ -727,17 +792,31 @@ export default function CekSelisihPage() {
                       </span>
                     </td>
 
+
                     <td className="border-b border-slate-100 px-4 py-3">
-                      {v.status !== "ACTIVE" && (
-                        <button
-                          onClick={() => activateVersion(v.id)}
-                          disabled={busy}
-                          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-                        >
-                          Aktifkan
-                        </button>
+                      {v.status === "SUPERSEDED" && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            onClick={() => activateVersion(v.id)}
+                            disabled={busy}
+                            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            Aktifkan
+                          </button>
+
+                          <button
+                            onClick={() =>
+                              deleteVersion(v.id, v.version)
+                            }
+                            disabled={busy}
+                            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       )}
                     </td>
+
                   </tr>
                 ))}
               </tbody>
